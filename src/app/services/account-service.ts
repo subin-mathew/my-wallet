@@ -9,15 +9,13 @@ import { Observable } from 'rxjs';
 })
 export class AccountService {
 
-    private readonly fireStore: Firestore = firebaseStore
-
     async addAccount(uid: string, account: Omit<Account, 'id'>): Promise<string> {
         const accountsRef = collection(firebaseStore, 'users', uid, 'accounts');
         const docRef = await addDoc(accountsRef, account);
         return docRef.id;
     }
 
-    getAllUserAccounts(uid: string): Observable<Account[]>{
+    getUserAccounts(uid: string): Observable<Account[]>{
         const accountsRef = collection(firebaseStore, 'users', uid, 'accounts');
         return new Observable<Account[]>(observer => {
         const unsubscribe = onSnapshot(

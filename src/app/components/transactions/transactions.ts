@@ -15,9 +15,9 @@ import { firebaseAuth } from '../../config/firebase.config';
 import { AccountService } from '../../services/account-service';
 import { CurrencyUtils } from '../../utils/currency-utils';
 import { toast } from 'ngx-sonner';
-import { ValidationMessages } from '../../enums/validation-messages';
 import { ErrorMessages } from '../../enums/error-messages';
 import { SuccessMessages } from '../../enums/success-messages';
+import { CategoryService } from '../../services/category-service';
 
 @Component({
   imports: [FontAwesomeModule, CommonModule, FormsModule],
@@ -38,12 +38,11 @@ export class Transactions implements OnInit, OnDestroy {
   accounts = signal<Account[]>([]);
   categories = signal<Category[]>([]);
   transactions = signal<Transaction[]>([]);
-
   transactionModal = false;
+  isTransactionFormInvalid = true;
   deleteConfirmModal = signal(false);
-  isDeleting = signal(false);
+ 
   transactionDetailsExpanded = signal(true);
-  additionalDetailsExpanded = signal(false);
   transactionFormMode: TransactionFormMode = 'CREATE';
 
   private transactionSubscription?: Subscription;
@@ -52,13 +51,15 @@ export class Transactions implements OnInit, OnDestroy {
 
   constructor(
     private readonly transactionService: TransactionService,
-    private readonly accountService: AccountService
+    private readonly accountService: AccountService,
+    private readonly categoryService: CategoryService
   ) { }
 
   //Load initial data when the component starts.
   ngOnInit(): void {
+    this.loadCategoriesByTransactionType(this.transaction.type);
+    this.loadAccounts();
     this.loadTransactions();
-    console.log(this.transactions)
   }
 
   //Clean up resources, such as subscriptions, to prevent unnecessary background listeners and memory leaks.
@@ -86,6 +87,16 @@ export class Transactions implements OnInit, OnDestroy {
   //Method to check the modal view mode/not
   get isReadOnly(): boolean {
     return this.transactionFormMode === 'VIEW';
+  }
+
+  //Method to check the transaction type is Expense
+  get isExpense(): boolean {
+    return this.transaction?.type === 'EXPENSE';
+  }
+
+  //Method to check the transaction type is Income
+  get isIncome(): boolean {
+    return this.transaction?.type === 'INCOME';
   }
 
   //Method to create the empty transaction first
@@ -116,7 +127,7 @@ export class Transactions implements OnInit, OnDestroy {
 
 
   //Method to load transactions
-  loadTransactions(): void {
+  private loadTransactions(): void {
     const uid = this.uid;
     if (!uid) {
       return;
@@ -153,9 +164,30 @@ export class Transactions implements OnInit, OnDestroy {
   openViewTransaction(item: Transaction): void {
     this.transactionFormMode = 'VIEW';
     this.transaction = this.toFormData(item);
-    console.log(this.transaction);
     this.resetModalSections();
     this.transactionModal = true;
+  }
+
+  //Method to get the account name by id
+getAccountNameById(id: string): string {
+  const account = this.accounts().find(account => account.id === id);
+
+  if (!account) {
+    return 'Unknown Account';
+  }
+
+  const accountName = account.accountName ?? 'Unnamed Account';
+
+  if (account.accountType === 'BANK') {
+    return `${accountName} (${account.bankName ?? 'Unknown Bank'})`;
+  }
+
+  return accountName;
+}
+
+  //Method to get the category name by id
+  getCategoryNameById(id: string): string {
+    return this.categories().find(category => category.id === id)?.name ?? 'Unknown Category';
   }
 
   //Method to convert the transaction data from firebase to transacton form data
@@ -181,6 +213,7 @@ export class Transactions implements OnInit, OnDestroy {
     };
   }
 
+  //Method to convert the transaction data from transacton form data
   public toTransaction(form: TransactionForm): Transaction {
     const date = new Date(`${form.date}T${form.time}:00`);
 
@@ -205,6 +238,8 @@ export class Transactions implements OnInit, OnDestroy {
       return;
     }
     this.transaction.type = type;
+    this.loadCategoriesByTransactionType(type);
+    console.log(this.categories);
   }
 
   //Method to toggle the transaction details
@@ -212,15 +247,9 @@ export class Transactions implements OnInit, OnDestroy {
     this.transactionDetailsExpanded.update(value => !value);
   }
 
-  //Method to toggle the additional details
-  toggleAdditionalDetails(): void {
-    this.additionalDetailsExpanded.update(value => !value);
-  }
-
   //Method to reset the transaction & additional details
   private resetModalSections(): void {
     this.transactionDetailsExpanded.set(true);
-    this.additionalDetailsExpanded.set(false);
   }
 
   //Method to close the transaction modal
@@ -298,7 +327,6 @@ export class Transactions implements OnInit, OnDestroy {
   }
 
   closeDeleteConfirmation(): void {
-    if (this.isDeleting()) return;
     this.deleteConfirmModal.set(false);
   }
 
@@ -319,5 +347,28 @@ export class Transactions implements OnInit, OnDestroy {
     }
   }
 
+  //Method to load the user specific accounts
+  private loadAccounts() {
+    const uid = firebaseAuth.currentUser?.uid;
+
+    if(!uid){
+      toast.error(ErrorMessages.SESSION_TIMEOUT_ERROR);
+      return;
+    }
+    this.accountService.getUserAccounts(uid).subscribe({
+            next: (accounts) => {
+              this.accounts.set(accounts);
+            }
+    });
+    console.log(this.accounts())
+  }
+
+  //Method to load categories
+  private loadCategoriesByTransactionType(transactionType: TransactionType){
+    this.transaction.categoryId = '';
+    this.categoryService.getCategoriesByType(transactionType).subscribe({
+        next: categories => this.categories.set(categories)
+    });
+  }
 
 }

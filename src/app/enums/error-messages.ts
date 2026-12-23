@@ -7,6 +7,9 @@ export enum ErrorMessages {
   ACCOUNT_SETUP_FAILED = 'Unable to save your account. Please try again.',
   ONBOARDING_FAILED = 'Unable to complete your profile setup. Please try again.',
   LOGOUT_FAILED = 'Unable to Logout. Please try again',
-  TRANSACTION_DELETE_FAILED = 'Failed to delete transaction. Please try again.'
+  TRANSACTION_DELETE_FAILED = 'Failed to delete transaction. Please try again.',
+  ACCOUNTS_FETCH_FAILED = 'Unable to fetch the accounts',
+  CATEGORIES_FETCH_FAILED = 'Unable to fetch the categories'
+
   
 }

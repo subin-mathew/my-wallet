@@ -31,11 +31,11 @@ export class CategoryService {
 
     // Get categories by transaction type
     getCategoriesByType(type: Category['type']): Observable<Category[]> {
-        const q = query(this.categoriesRef, where('type', '==', type), orderBy('name', 'asc'));
+        const categoryRef = query(this.categoriesRef, where('type', '==', type), orderBy('name', 'asc'));
 
         return new Observable<Category[]>(observer => {
             const unsubscribe = onSnapshot(
-                q,
+                categoryRef,
                 snapshot => {
                     const categories = snapshot.docs.map(document => ({
                         ...document.data(),
